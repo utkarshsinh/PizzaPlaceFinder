@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rapid selection check · PizzaPlaceFinder</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css"
+        integrity="sha512-xodZBNTC5n17Xt2atTPuE1HxjVMSvLVW9ocqUKLsCC5CXdbqCmblAshOMAS6/keqq/sMZMZ19scR4PsZChSR7A==" crossorigin="">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    body { max-width: 860px; margin: auto; padding: 24px; }
+    h1 { font-size: 24px; }
+    #map { width: 100%; height: 420px; background: #eef0e8; }
+    output { display: block; padding: 16px 0; }
+    .list { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Rapid store selection</h1>
+  <p>Two fictional outlets, one map flight interrupted by another. Only Sunset Slice should open.</p>
+  <output>Running…</output>
+  <ul class="list"></ul>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"
+          integrity="sha512-XQoYMqMTK8LvdxXYG3nZ448hOEQiglfqkJs1NOQV44cWnUrBc8PkAOcXy20w0vlaXaVUearIOBhiXZ5V3ynxwA==" crossorigin=""></script>
+  <script>
+    // Exercise real Leaflet movement without requesting live tiles or store data.
+    L.tileLayer = () => L.layerGroup();
+    const storeList = [
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [-96.05, 37.09] },
+        properties: { name: 'Oak Street Pizza', address: '12 Oak Street', phone: '555-0110' } },
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [-95.71, 37.09] },
+        properties: { name: 'Sunset Slice', address: '42 Sunset Avenue', phone: '555-0111' } }
+    ];
+  </script>
+  <script src="app.js"></script>
+  <script>
+    const result = document.querySelector('output');
+    const opened = [];
+    const links = document.querySelectorAll('.list a');
+    const timeout = setTimeout(() => {
+      result.textContent = 'FAIL — timed out waiting for Sunset Slice';
+    }, 8000);
+
+    myMap.on('popupopen', ({ popup }) => {
+      const name = popup.getElement().querySelector('h4').textContent;
+      opened.push(name);
+      if (name === 'Sunset Slice') clearTimeout(timeout);
+      const passed = opened.length === 1 && name === 'Sunset Slice';
+      result.textContent = (passed ? 'PASS' : 'FAIL') + ' — opened ' + opened.join(' → ');
+    });
+
+    links[0].click();
+    setTimeout(() => links[1].click(), 450);
+    // A resize emits moveend while the second flight is still in progress.
+    setTimeout(() => {
+      myMap.getContainer().style.width = '95%';
+      myMap.invalidateSize();
+    }, 900);
+  </script>
+</body>
+</html>

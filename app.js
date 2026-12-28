@@ -8,15 +8,17 @@ const tileLayer = L.tileLayer(tileUrl, { attribution });
 tileLayer.addTo(myMap);
 
 
-function generateList() {
+function generateList(shops) {
   const ul = document.querySelector('.list');
-  storeList.forEach((shop) => {
+  shops.eachLayer((marker) => {
+    const shop = marker.feature;
     const li = document.createElement('li');
     const div = document.createElement('div');
     const a = document.createElement('a');
     const p = document.createElement('p');
-    a.addEventListener('click', () => {
-        flyToStore(shop);
+    a.addEventListener('click', (event) => {
+        event.preventDefault();
+        flyToStore(marker);
     });
     div.classList.add('shop-item');
     a.innerText = shop.properties.name;
@@ -29,8 +31,6 @@ function generateList() {
     ul.appendChild(li);
   });
 }
-
-generateList();
 
 function makePopupContent(shop) {
   return `
@@ -59,20 +59,40 @@ const shopsLayer = L.geoJSON(storeList, {
     }
 });
 shopsLayer.addTo(myMap);
+generateList(shopsLayer);
 
-function flyToStore(store) {
-    const lat = store.geometry.coordinates[1];
-    const lng = store.geometry.coordinates[0];
-    myMap.flyTo([lat, lng], 14, {
-        duration: 3
-    });
-    setTimeout(() => {
-        L.popup({closeButton: false, offset: L.point(0, -8)})
-        .setLatLng([lat, lng])
-        .setContent(makePopupContent(store))
-        .openOn(myMap);
-    }, 3000);
+const storeZoom = 14;
+let pendingMarker = null;
+
+function flyToStore(marker) {
+    myMap.closePopup();
+    myMap.flyTo(marker.getLatLng(), storeZoom, { duration: 3 });
+    pendingMarker = marker;
+    // With animation disabled, flyTo can finish before it returns.
+    openPopupOnArrival();
 }
 
+function openPopupOnArrival() {
+    if (!pendingMarker || myMap.getZoom() !== storeZoom) return;
 
+    // Resizing also fires moveend. Check the destination, allowing for pixel rounding.
+    const target = myMap.latLngToContainerPoint(pendingMarker.getLatLng());
+    if (target.distanceTo(myMap.getSize().divideBy(2)) <= 2) {
+        const marker = pendingMarker;
+        pendingMarker = null;
+        marker.openPopup();
+    }
+}
 
+// A new flight, pan or zoom supersedes the previous selection.
+myMap.on('movestart', () => {
+    pendingMarker = null;
+});
+myMap.on('moveend', openPopupOnArrival);
+
+// A directly opened marker may auto-pan into view before popupopen fires.
+myMap.on('autopanstart popupopen', () => {
+    if (!pendingMarker) return;
+    pendingMarker = null;
+    myMap.stop();
+});
